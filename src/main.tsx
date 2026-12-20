@@ -7,6 +7,9 @@ type Candidate={id:string;name:string};
 type Principal={sub:string;role:Role};
 type Status={candidate:Candidate;application:{status:string;feePaid:boolean;feeWaived:boolean};seat:{centreId:string;shift:number}|null;admitCard:{version:number;valid:boolean;qrUrl:string}|{status:string};result:{raw:number;normalised:number;rank:number;revision:number;revisionReason:string;keyVersion:number;normVersion:number;explanation:string[]}|null};
 
+const API_BASE=(import.meta.env.VITE_API_URL||'').replace(/\/$/,'');
+const endpoint=(path:string)=>`${API_BASE}${path}`;
+
 function App(){
   const[health,setHealth]=React.useState('checking');
   const[token,setToken]=React.useState(()=>localStorage.getItem('pariksha-session')||'');
@@ -25,23 +28,23 @@ function App(){
   const[revisionReason,setRevisionReason]=React.useState('');
   const[busy,setBusy]=React.useState(false);
 
-  React.useEffect(()=>{fetch('/health').then(r=>r.json()).then(x=>setHealth(x.status)).catch(()=>setHealth('offline'));},[]);
+  React.useEffect(()=>{fetch(endpoint('/health')).then(r=>r.json()).then(x=>setHealth(x.status)).catch(()=>setHealth('offline'));},[]);
   React.useEffect(()=>{
     if(!token){setPrincipal(null);setCandidates([]);return;}
     const headers={Authorization:`Bearer ${token}`};
-    fetch('/api/v1/auth/me',{headers}).then(async r=>{if(!r.ok)throw Error('Session expired');return r.json();}).then(async p=>{
+    fetch(endpoint('/api/v1/auth/me'),{headers}).then(async r=>{if(!r.ok)throw Error('Session expired');return r.json();}).then(async p=>{
       setPrincipal(p);
       if(p.role==='department'){
-        const r=await fetch('/api/v1/department/notifications',{headers});if(!r.ok)throw Error('Could not load department notifications');setDepartmentEvents(await r.json());
+        const r=await fetch(endpoint('/api/v1/department/notifications'),{headers});if(!r.ok)throw Error('Could not load department notifications');setDepartmentEvents(await r.json());
       }else{
-        const r=await fetch('/api/v1/candidates',{headers});if(!r.ok)throw Error('Could not load candidate records');setCandidates(await r.json());
+        const r=await fetch(endpoint('/api/v1/candidates'),{headers});if(!r.ok)throw Error('Could not load candidate records');setCandidates(await r.json());
       }
     }).catch(()=>{localStorage.removeItem('pariksha-session');setToken('');setPrincipal(null);});
   },[token]);
 
-  async function signIn(e:React.FormEvent){e.preventDefault();setError('');setBusy(true);try{const r=await fetch('/api/v1/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password})});const body=await r.json();if(!r.ok)throw Error(body.error||'Sign in failed');localStorage.setItem('pariksha-session',body.token);setToken(body.token);setPrincipal(body.principal);setPassword('');}catch(err){setError((err as Error).message);}finally{setBusy(false);}}
+  async function signIn(e:React.FormEvent){e.preventDefault();setError('');setBusy(true);try{const r=await fetch(endpoint('/api/v1/auth/login'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password})});const body=await r.json();if(!r.ok)throw Error(body.error||'Sign in failed');localStorage.setItem('pariksha-session',body.token);setToken(body.token);setPrincipal(body.principal);setPassword('');}catch(err){setError((err as Error).message);}finally{setBusy(false);}}
   function signOut(){localStorage.removeItem('pariksha-session');setToken('');setPrincipal(null);setView('home');setStatus(null);setNotice('');}
-  async function api(path:string,init:RequestInit={}){const headers=new Headers(init.headers);headers.set('Authorization',`Bearer ${token}`);if(init.body&&!headers.has('content-type'))headers.set('content-type','application/json');return fetch(path,{...init,headers});}
+  async function api(path:string,init:RequestInit={}){const headers=new Headers(init.headers);headers.set('Authorization',`Bearer ${token}`);if(init.body&&!headers.has('content-type'))headers.set('content-type','application/json');return fetch(endpoint(path),{...init,headers});}
   async function open(id:string,v:'application'|'admit'|'result'){
     setSelected(id);setView(v);setError('');setQr('');setStatus(null);setHistory([]);
     try{const r=await api(`/api/v1/candidates/${id}/status`);const data=await r.json();if(!r.ok)throw Error(data.error||'Candidate status could not be loaded');setStatus(data);if(v==='result'){const h=await api(`/api/v1/results/${id}/history`);if(h.ok)setHistory(await h.json());}}

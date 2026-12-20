@@ -45,6 +45,10 @@ docker compose up -d --scale worker-card=2 --scale worker-allocation=2 --scale w
 
 Create candidates and centres with `POST /api/v1/candidates` and `/api/v1/centres`; payment callbacks are accepted at `/api/v1/payments/callback`; run allocation at `/api/v1/allocation/run`; create cards, post sheets, publish keys, and call `/api/v1/results/publish`. Request and event identifiers are returned or logged. See [OpenAPI](docs/openapi.yaml), [events and queues](docs/events.md), [solution and scenario status](docs/solution.md), and [operations](docs/operations.md).
 
+## Vercel deployment
+
+Vercel can host the static frontend; deploy the API and supporting services separately. Follow [the Vercel and Railway deployment guide](docs/deployment.md). The hosted demo uses fictional accounts and must not be used for real candidate information.
+
 ## Assessment deliverables
 
-The repository contains source, migrations, automated tests, a domain scenario runner, load probe and the requested documents. Scenarios 1–18 are exercised at the domain level; not all have live fault-injection integration tests. A public repository, live deployment and walkthrough link are absent because this environment has no GitHub/cloud/video account authorization. The demo credentials are local-only and must be replaced before publication. Architecture gaps and scenario status are listed in the solution document.
+The repository contains source, migrations, automated tests, a domain scenario runner, load probe and the requested documents. Scenarios 1–18 are exercised at the domain level; not all have live fault-injection integration tests. The source is public at https://github.com/Rakshanayak24/Algo. Add a live URL and walkthrough link after deploying and recording them. The demo credentials are local-only and must be replaced before publication. Architecture gaps and scenario status are listed in the solution document.
