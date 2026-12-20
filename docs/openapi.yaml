@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info:
+  title: ParikshaHub API
+  version: 1.0.0
+  description: Local reference API with signed demo-role bearer tokens. Replace demo identities and secrets before deployment.
+servers:
+  - url: http://localhost:3001
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/auth/login:
+    post: {summary: Sign in to a demo role, security: [], responses: {'200': {description: Bearer token}, '401': {description: Invalid credentials}}}
+  /api/v1/auth/me:
+    get: {summary: Read the authenticated principal, security: [{bearerAuth: []}], responses: {'200': {description: Role and subject}}}
+  /health:
+    get: {summary: Health, responses: {'200': {description: API status}}}
+  /api/v1/candidates:
+    get: {summary: List demo candidate IDs and names, responses: {'200': {description: Candidate list}}}
+    post: {summary: Create application, responses: {'201': {description: Created}, '400': {description: Invalid input}}}
+  /api/v1/candidates/{id}/status:
+    get: {summary: Read own application, card and result status, security: [{bearerAuth: []}], responses: {'200': {description: Candidate status}, '403': {description: Not own record}}}
+  /api/v1/candidates/{id}/photo:
+    patch: {summary: Replace photo and reissue card, security: [{bearerAuth: []}], responses: {'200': {description: New card version}}}
+  /api/v1/centres:
+    post: {summary: Register centre and per-shift capacity, responses: {'201': {description: Created}}}
+  /api/v1/payments/callback:
+    post: {summary: Idempotently process payment callback, responses: {'200': {description: Reconciled}}}
+  /api/v1/payments/charge:
+    post: {summary: Charge one exam fee through the local payment simulator, responses: {'200': {description: Paid or already paid}, '202': {description: Pending callback}, '409': {description: Fee waiver or invalid state}}}
+  /api/v1/allocation/run:
+    post: {summary: Queue deterministic allocation, responses: {'202': {description: Queued}}}
+  /api/v1/allocation:
+    get: {summary: Read allocated seats, responses: {'200': {description: Seats}}}
+  /api/v1/admit-cards/{id}:
+    get: {summary: Read candidate card generation status, parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'200': {description: Card}, '404': {description: Not generated}}}
+  /api/v1/admit-cards/{id}/generate:
+    post: {summary: Queue urgent card generation, responses: {'202': {description: Queued}}}
+  /api/v1/centres/{id}/cancel:
+    post: {summary: Cancel centre and move only affected candidates, responses: {'200': {description: Moved candidates}}}
+  /api/v1/jobs/{id}:
+    get: {summary: Read job state, security: [{bearerAuth: []}], responses: {'200': {description: Job status}}}
+  /api/v1/qr/{id}:
+    get: {summary: Check current QR validity, responses: {'200': {description: Validity}}}
+  /api/v1/sheets:
+    post: {summary: Ingest one sheet, responses: {'201': {description: Stored}}}
+  /api/v1/sheets/batches/{batchId}/chunks:
+    post: {summary: Resume an idempotent multipart scan batch, responses: {'200': {description: Chunk progress}}}
+  /api/v1/review-queue:
+    get: {summary: List unreadable sheets, responses: {'200': {description: Review queue}}}
+  /api/v1/review-queue/{candidateId}/resolve:
+    post: {summary: Resolve manual sheet review, responses: {'200': {description: Reviewed sheet}}}
+  /api/v1/attendance:
+    post: {summary: Record attendance, responses: {'200': {description: Recorded}}}
+  /api/v1/keys:
+    post: {summary: Publish a versioned answer key, responses: {'201': {description: Version}}}
+  /api/v1/objections:
+    post: {summary: File and charge a ₹100 objection exactly once, responses: {'201': {description: Objection ledger entry}}}
+  /api/v1/objections/{id}/decision:
+    post: {summary: Record objection outcome and refund exactly once, responses: {'200': {description: Refund status}}}
+  /api/v1/results/publish:
+    post: {summary: Publish a result revision; later revisions require a reason, responses: {'200': {description: Published}, '409': {description: Not ready or correction reason missing}}}
+  /api/v1/results/{id}:
+    get: {summary: Read candidate result, responses: {'200': {description: Result}, '404': {description: Hidden or not found}}}
+  /api/v1/results/{id}/history:
+    get: {summary: Read result revision history, responses: {'200': {description: History}}}
+  /api/v1/notifications/{id}:
+    post: {summary: Queue notification once per channel and revision, responses: {'200': {description: Queue status}}}
+  /api/v1/department/notifications:
+    get: {summary: Read department result revision events, responses: {'200': {description: Department feed}}}
+  /api/v1/events:
+    get: {summary: Demo event log, responses: {'200': {description: Events}}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}

@@ -1,0 +1,81 @@
+name: parikshahub
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: pariksha, POSTGRES_PASSWORD: pariksha, POSTGRES_DB: pariksha }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U pariksha"], interval: 5s, timeout: 3s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports: ["6379:6379"]
+    volumes: ["redisdata:/data"]
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
+  object-store:
+    image: rustfs/rustfs:latest
+    command: /data
+    environment:
+      RUSTFS_ACCESS_KEY: pariksha
+      RUSTFS_SECRET_KEY: pariksha-secret
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: error
+      RUSTFS_OBS_LOG_DIRECTORY: /tmp/rustfs-logs
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["objectdata:/data"]
+    restart: unless-stopped
+  api:
+    build: .
+    command: npm run start
+    environment: { PORT: "3000", REDIS_URL: "redis://redis:6379", DATABASE_URL: "postgresql://pariksha:pariksha@postgres:5432/pariksha?schema=public", AUTH_SECRET: "${AUTH_SECRET:-local-only-auth-secret-change-before-deploy}", INTERNAL_JOB_TOKEN: "${INTERNAL_JOB_TOKEN:-local-worker-token-change-before-deploy}", SIMULATOR_URL: "http://simulator:4000", DEPARTMENT_WEBHOOK_SECRET: "${DEPARTMENT_WEBHOOK_SECRET:-local-only-department-secret-change-before-deploy}" }
+    ports: ["${API_PORT:-3001}:3000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+  worker-card:
+    build: .
+    command: npm run worker
+    environment: { REDIS_URL: "redis://redis:6379", API_INTERNAL_URL: "http://api:3000", INTERNAL_JOB_TOKEN: "${INTERNAL_JOB_TOKEN:-local-worker-token-change-before-deploy}", WORKER_STREAMS: "jobs:urgent" }
+    restart: unless-stopped
+    depends_on: { redis: { condition: service_healthy }, api: { condition: service_healthy } }
+  worker-allocation:
+    build: .
+    command: npm run worker
+    environment: { REDIS_URL: "redis://redis:6379", API_INTERNAL_URL: "http://api:3000", INTERNAL_JOB_TOKEN: "${INTERNAL_JOB_TOKEN:-local-worker-token-change-before-deploy}", WORKER_STREAMS: "jobs:allocation" }
+    restart: unless-stopped
+    depends_on: { redis: { condition: service_healthy }, api: { condition: service_healthy } }
+  worker-department:
+    build: .
+    command: npm run worker
+    environment: { REDIS_URL: "redis://redis:6379", API_INTERNAL_URL: "http://api:3000", INTERNAL_JOB_TOKEN: "${INTERNAL_JOB_TOKEN:-local-worker-token-change-before-deploy}", WORKER_STREAMS: "jobs:department" }
+    restart: unless-stopped
+    depends_on: { redis: { condition: service_healthy }, api: { condition: service_healthy }, simulator: { condition: service_healthy } }
+  simulator:
+    build: .
+    command: npm run simulator
+    environment: { PORT: "4000", API_INTERNAL_URL: "http://api:3000", INTERNAL_JOB_TOKEN: "${INTERNAL_JOB_TOKEN:-local-worker-token-change-before-deploy}", DEPARTMENT_WEBHOOK_SECRET: "${DEPARTMENT_WEBHOOK_SECRET:-local-only-department-secret-change-before-deploy}" }
+    ports: ["${SIMULATOR_PORT:-4000}:4000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on: { api: { condition: service_healthy } }
+  web:
+    build: .
+    command: npm run web -- --host 0.0.0.0
+    environment: { API_PROXY_TARGET: "http://api:3000" }
+    ports: ["${WEB_PORT:-5173}:5173"]
+    restart: unless-stopped
+    depends_on: { api: { condition: service_healthy } }
+volumes: { pgdata: {}, redisdata: {}, objectdata: {} }

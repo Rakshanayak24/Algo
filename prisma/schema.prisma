@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Candidate {
+  id           String   @id
+  name         String
+  dob          DateTime
+  appliedAt    DateTime
+  districts    Json
+  disability   String?
+  photoVersion Int      @default(0)
+  feeWaived    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model PaymentEvent {
+  eventId    String   @id
+  candidateId String
+  status     String
+  receivedAt DateTime @default(now())
+}
+
+model Seat {
+  candidateId String @id
+  centreId    String
+  shift       Int
+
+  @@unique([centreId, shift, candidateId])
+}
+
+model Sheet {
+  id          String   @id
+  candidateId String   @unique
+  shift       Int
+  imageHash   String
+  status      String
+  answers     Json
+  receivedAt  DateTime @default(now())
+}
+
+model AnswerKey {
+  version   Int      @id
+  answers   Json
+  createdAt DateTime @default(now())
+}
+
+model ResultRevision {
+  id          Int      @id @default(autoincrement())
+  revision    Int
+  candidateId String
+  raw         Float
+  normalised  Float
+  wrong       Int
+  rank        Int
+  keyVersion  Int
+  normVersion Int
+  reason      String
+  createdAt   DateTime @default(now())
+
+  @@unique([revision, candidateId])
+}
+
+model Outbox {
+  id          String    @id
+  type        String
+  version     Int
+  aggregateId String
+  payload     Json
+  createdAt   DateTime  @default(now())
+  publishedAt DateTime?
+
+  @@index([publishedAt, createdAt])
+}
+
+model Inbox {
+  consumer    String
+  eventId     String
+  processedAt DateTime @default(now())
+
+  @@id([consumer, eventId])
+}
+
+model Notification {
+  id          String @id
+  candidateId String
+  channel     String
+  revision    Int
+  status      String
+
+  @@unique([candidateId, channel, revision])
+}
+
+model ExamState {
+  id        String   @id
+  snapshot  Json
+  updatedAt DateTime @updatedAt
+}
